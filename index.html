@@ -297,19 +297,44 @@ window.google = { script: { run: (function crear(ok, mal) { return new Proxy({},
     .terminar { font: inherit; font-family: var(--f-comp); font-size: 12.5px; border: 0; background: none; color: var(--suave); text-decoration: underline; cursor: pointer; }
     .fin-icono { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: var(--lima); color: #2f3a10; font-size: 34px; font-weight: 700; }
 
+    html, body { max-width: 100%; overflow-x: hidden; }
+
     @media (max-width: 860px) {
-      .sala { grid-template-columns: 1fr; }
-      .escenario { min-height: 0; padding: 14px; }
-      #avatar, #avatarFoto { width: min(130px, 36vw); }
+      .sala { grid-template-columns: 1fr; gap: 12px; }
+      .escenario {
+        min-height: 0; padding: 12px 14px;
+        flex-direction: row; justify-content: flex-start; gap: 12px; flex-wrap: wrap;
+      }
+      .avatar-wrap { flex-direction: row; gap: 10px; align-items: center; }
+      #avatar, #avatarFoto { width: 64px; height: 64px; flex: none; }
+      .estado-avatar { margin-top: 0; font-size: 12px; padding: 4px 10px; }
       .subtitulo { display: none; }
+      .progreso { max-width: none; margin-top: 4px; }
       .panel-chat { min-height: 0; max-height: none; }
-      .chat { max-height: 42vh; }
+      .chat { max-height: 36vh; padding: 12px; }
+      .msg { max-width: 92%; font-size: 14px; }
     }
+
     @media (max-width: 640px) {
-      .barra { padding: 10px 16px; }
-      main { padding: 20px 16px 48px; }
-      .hero h1 { font-size: 32px; }
-      .tarjeta { padding: 18px 16px; }
+      .barra { padding: 10px 12px; gap: 8px; }
+      .barra .etiqueta { display: none; }
+      .logo99 { width: 44px; }
+      .pasos { gap: 4px; }
+      .pasos li { padding: 4px 8px 4px 4px; font-size: 11px; gap: 4px; }
+      .pasos li b { width: 20px; height: 20px; font-size: 11px; }
+      main { padding: 14px 12px 32px; }
+      .hero { margin-bottom: 14px; }
+      .hero h1 { font-size: 26px; }
+      .hero p { font-size: 13px; margin-top: 6px; }
+      .tarjeta { padding: 16px 14px; }
+      .ficha-col h2 { font-size: 22px; }
+      .voz-panel { grid-template-columns: 1fr; justify-items: center; gap: 10px; }
+      .reloj { width: 88px; height: 88px; }
+      .reloj-c b { font-size: 24px; }
+      .vivo-col { width: 100%; }
+      .acciones-chat { flex-direction: column; align-items: stretch; }
+      .acciones-chat .btn, .acciones-chat .primario { width: 100%; margin-left: 0; }
+      .pie-entrada { flex-wrap: wrap; gap: 8px; }
     }
   </style>
 </head>
