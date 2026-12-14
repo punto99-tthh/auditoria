@@ -636,13 +636,24 @@ function esperarCierre() {
 }
 
  
+function guardarJwtSesion(jwt) {
+  try { if (jwt) sessionStorage.setItem('p99_auditoria_jwt', jwt); } catch (e) {}
+}
+function leerJwtSesion() {
+  try { return sessionStorage.getItem('p99_auditoria_jwt') || ''; } catch (e) { return ''; }
+}
+function limpiarJwtSesion() {
+  try { sessionStorage.removeItem('p99_auditoria_jwt'); } catch (e) {}
+}
+
 function manejarCredencialGoogle(resp) {
   if (!resp || !resp.credential) return;
   ID_TOKEN_GOOGLE = resp.credential;
-  procesarLogin(ID_TOKEN_GOOGLE);
+  guardarJwtSesion(ID_TOKEN_GOOGLE);
+  procesarLogin(ID_TOKEN_GOOGLE, false);
 }
 
-async function procesarLogin(jwt) {
+async function procesarLogin(jwt, silencioso) {
   mostrarErrIngreso('');
   $('cajaCedula').classList.add('oculto');
   ventana('', 'Verificando tu cuenta', 'Validando tu perfil en la nómina de evaluación…');
@@ -657,7 +668,13 @@ async function procesarLogin(jwt) {
     entrarConColaborador(r.colaborador);
   } catch (e) {
     cerrarVentana();
-    mostrarErrIngreso(e.message);
+    if (silencioso) {
+      limpiarJwtSesion();
+      ID_TOKEN_GOOGLE = '';
+      montarBotonGoogle();
+    } else {
+      mostrarErrIngreso(e.message);
+    }
   }
 }
 
@@ -692,13 +709,15 @@ function entrarConColaborador(col) {
   setPaso(2);
 }
 
-function inicializarIngreso() {
+function montarBotonGoogle() {
   const clientId = (typeof GOOGLE_CLIENT_ID !== 'undefined' && GOOGLE_CLIENT_ID) ? GOOGLE_CLIENT_ID : '';
   if (clientId && window.google && window.google.accounts && window.google.accounts.id) {
     window.google.accounts.id.initialize({
       client_id: clientId,
       callback: manejarCredencialGoogle,
-      auto_select: true
+      auto_select: true,
+      cancel_on_tap_outside: false,
+      use_fedcm_for_prompt: true
     });
     window.google.accounts.id.renderButton($('gSignInBtn'), {
       theme: 'filled_blue',
@@ -709,12 +728,21 @@ function inicializarIngreso() {
     });
     window.google.accounts.id.prompt();
   } else if (clientId) {
-    setTimeout(inicializarIngreso, 250);
+    setTimeout(montarBotonGoogle, 250);
   } else {
-    
     $('btnSesionDirecta').classList.remove('oculto');
-    $('btnSesionDirecta').addEventListener('click', () => procesarLogin(''));
+    $('btnSesionDirecta').addEventListener('click', () => procesarLogin('', false));
   }
+}
+
+function inicializarIngreso() {
+  const jwtGuardado = leerJwtSesion();
+  if (jwtGuardado) {
+    ID_TOKEN_GOOGLE = jwtGuardado;
+    procesarLogin(jwtGuardado, true);
+    return;
+  }
+  montarBotonGoogle();
 }
 
  
@@ -788,7 +816,6 @@ const TIPOS_DOC = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 function enlazarDropDoc(zonaId, inputId, esObligatorio) {
   const zona = $(zonaId), input = $(inputId), ico = zona.querySelector('.ico');
   const txtEl = zona.querySelector('.txt');
-  const txtBase = txtEl.textContent;
 
   const refrescar = () => {
     const f = input.files[0];
@@ -880,6 +907,127 @@ $('formDatos').addEventListener('submit', async e => {
 });
 
  
+(function inyectarEstilosNova() {
+  const st = document.createElement('style');
+  st.textContent =
+    '#cabeza{transform-box:fill-box;transform-origin:50% 85%;transition:transform .45s ease-in-out}' +
+    '#cejas{transform-box:fill-box;transform-origin:center;transition:transform .28s ease-out}' +
+    '#iris{transition:transform .35s ease-out}' +
+    '#labioSup,#labioInf{transition:transform .09s ease-out}' +
+    '#bocaInt{transition:ry .08s ease-out,rx .08s ease-out}';
+  document.head.appendChild(st);
+})();
+
+let animHablaTimer = null;
+let animGestoTimer = null;
+let animEscuchaTimer = null;
+
+function iniciarParpadeoNova() {
+  const ojos = $('ojos');
+  if (!ojos) return;
+  const ciclo = () => {
+    ojos.classList.add('parpadeo');
+    setTimeout(() => {
+      ojos.classList.remove('parpadeo');
+      if (Math.random() < 0.22) {
+        setTimeout(() => {
+          ojos.classList.add('parpadeo');
+          setTimeout(() => ojos.classList.remove('parpadeo'), 110);
+        }, 160);
+      }
+    }, 130);
+    setTimeout(ciclo, 2600 + Math.random() * 2600);
+  };
+  setTimeout(ciclo, 2000);
+}
+
+function resetearBocaNova() {
+  const bi = $('bocaInt'), ls = $('labioSup'), li = $('labioInf');
+  if (bi) { bi.setAttribute('ry', '1.2'); bi.setAttribute('rx', '11'); }
+  if (ls) ls.style.transform = '';
+  if (li) li.style.transform = '';
+}
+
+function resetearGestosNova() {
+  const cab = $('cabeza'), cej = $('cejas'), ir = $('iris');
+  if (cab) cab.style.transform = '';
+  if (cej) cej.style.transform = '';
+  if (ir) ir.style.transform = '';
+}
+
+function detenerAnimacionesNova() {
+  if (animHablaTimer) { clearInterval(animHablaTimer); animHablaTimer = null; }
+  if (animGestoTimer) { clearInterval(animGestoTimer); animGestoTimer = null; }
+  if (animEscuchaTimer) { clearInterval(animEscuchaTimer); animEscuchaTimer = null; }
+  resetearBocaNova();
+  resetearGestosNova();
+}
+
+function animarHablaNova() {
+  detenerAnimacionesNova();
+  const bi = $('bocaInt'), ls = $('labioSup'), li = $('labioInf');
+  const cab = $('cabeza'), cej = $('cejas'), ir = $('iris');
+  let paso = 0;
+
+  
+  animHablaTimer = setInterval(() => {
+    paso++;
+    
+    const pausaSilaba = (paso % 7 === 0) && Math.random() < 0.55;
+    const apertura = pausaSilaba ? 1.3 : (2.6 + Math.random() * 6.2);
+    const ancho = pausaSilaba ? 11 : (8.8 + Math.random() * 3.4);
+    if (bi) {
+      bi.setAttribute('ry', apertura.toFixed(1));
+      bi.setAttribute('rx', ancho.toFixed(1));
+    }
+    if (ls) ls.style.transform = 'translateY(' + (-apertura * 0.14).toFixed(1) + 'px)';
+    if (li) li.style.transform = 'translateY(' + (apertura * 0.58).toFixed(1) + 'px)';
+  }, 105);
+
+  
+  animGestoTimer = setInterval(() => {
+    const rot = (Math.random() * 4.4 - 2.2).toFixed(1);
+    const ty = (Math.random() * 2.8 - 1.4).toFixed(1);
+    if (cab) cab.style.transform = 'rotate(' + rot + 'deg) translateY(' + ty + 'px)';
+    if (cej) {
+      const subir = Math.random() < 0.45 ? -(1.5 + Math.random() * 2).toFixed(1) : '0';
+      cej.style.transform = 'translateY(' + subir + 'px)';
+    }
+    if (ir) {
+      const dx = (Math.random() * 2.4 - 1.2).toFixed(1);
+      const dy = (Math.random() * 1.4 - 0.7).toFixed(1);
+      ir.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    }
+  }, 620);
+}
+
+function animarEscuchaNova() {
+  detenerAnimacionesNova();
+  const cab = $('cabeza'), cej = $('cejas');
+  if (cab) cab.style.transform = 'rotate(2.2deg)';
+  if (cej) cej.style.transform = 'translateY(-1.2px)';
+  
+  animEscuchaTimer = setInterval(() => {
+    if (!cab) return;
+    cab.style.transform = 'rotate(2.4deg) translateY(3px)';
+    setTimeout(() => {
+      if (animEscuchaTimer && cab) cab.style.transform = 'rotate(2deg) translateY(0px)';
+    }, 320);
+  }, 2400);
+}
+
+function estadoAvatar(estado, texto) {
+  const w = $('avatarWrap');
+  w.classList.remove('hablando', 'escuchando');
+  if (estado) w.classList.add(estado);
+  $('estadoAvatar').textContent = texto;
+
+  if (estado === 'hablando') animarHablaNova();
+  else if (estado === 'escuchando') animarEscuchaNova();
+  else detenerAnimacionesNova();
+}
+
+ 
 function prepararSalaEntrevista() {
   $('cargoSala').textContent = (COL.cargo || '') + ' · ' + (COL.jefatura || '');
   $('subtitulo').textContent = 'Hola ' + COL.nombres + ', presiona "Comenzar entrevista" cuando estés listo.';
@@ -893,13 +1041,6 @@ function agregarMsg(texto, quien) {
   $('chat').appendChild(div);
   $('chat').scrollTop = $('chat').scrollHeight;
   return div;
-}
-
-function estadoAvatar(estado, texto) {
-  const w = $('avatarWrap');
-  w.classList.remove('hablando', 'escuchando');
-  if (estado) w.classList.add(estado);
-  $('estadoAvatar').textContent = texto;
 }
 
 const soportaGrabacion = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -1122,6 +1263,27 @@ async function comprimirNota(blob) {
   return { base64: aBase64Bytes(new Uint8Array(buf)), mime: 'audio/wav' };
 }
 
+ 
+function elegirVozFemeninaNavegador() {
+  if (!('speechSynthesis' in window)) return null;
+  const voces = speechSynthesis.getVoices() || [];
+  const es = voces.filter(v => /^es/i.test(v.lang));
+  if (!es.length) return null;
+
+  const femRx = /(paulina|sabina|helena|monica|mónica|laura|paloma|dalia|elena|sofia|sofía|lucia|lucía|marisol|valentina|camila|female|mujer|google español)/i;
+  const mascRx = /(pablo|raul|raúl|jorge|diego|carlos|alvaro|álvaro|enrique|tomas|tomás|juan|male|hombre)/i;
+
+  return es.find(v => femRx.test(v.name) && /es-(419|MX|US|CO|EC|PE|AR|CL)/i.test(v.lang))
+    || es.find(v => femRx.test(v.name))
+    || es.find(v => !mascRx.test(v.name) && /es-(419|MX|US|CO|EC|PE|AR|CL)/i.test(v.lang))
+    || es.find(v => !mascRx.test(v.name))
+    || es[0];
+}
+if ('speechSynthesis' in window) {
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
 function hablarTexto(texto, audioUri) {
   $('subtitulo').textContent = texto;
   if (!vozActiva) return espera(350);
@@ -1135,18 +1297,29 @@ function hablarTexto(texto, audioUri) {
       audioSofia.src = audioUri;
       const p = audioSofia.play();
       if (p && p.catch) p.catch(fin);
-      setTimeout(fin, 25000);
+      setTimeout(fin, 45000);
     });
   }
   if ('speechSynthesis' in window) {
     estadoAvatar('hablando', 'Hablando…');
     return new Promise(ok => {
+      let listo = false;
+      const fin = () => { if (!listo) { listo = true; estadoAvatar('', 'Listo'); ok(); } };
+      speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(texto);
-      u.lang = 'es-419';
-      u.onend = () => { estadoAvatar('', 'Listo'); ok(); };
-      u.onerror = () => { estadoAvatar('', 'Listo'); ok(); };
+      const vozFem = elegirVozFemeninaNavegador();
+      if (vozFem) {
+        u.voice = vozFem;
+        u.lang = vozFem.lang;
+      } else {
+        u.lang = 'es-419';
+      }
+      u.pitch = 1.05;
+      u.rate = 1.02;
+      u.onend = fin;
+      u.onerror = fin;
       speechSynthesis.speak(u);
-      setTimeout(() => { estadoAvatar('', 'Listo'); ok(); }, 18000);
+      setTimeout(fin, 35000);
     });
   }
   return espera(400);
@@ -1158,6 +1331,7 @@ $('btnVoz').addEventListener('click', () => {
   if (!vozActiva) {
     audioSofia.pause();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    estadoAvatar('', 'En silencio');
   }
 });
 
@@ -1225,6 +1399,7 @@ async function cerrarEvaluacion() {
   pararReloj();
   bloquearTurno(true);
   mostrarPanel('');
+  detenerAnimacionesNova();
   if (flujoAudio) flujoAudio.getTracks().forEach(t => t.stop());
   $('barraProgreso').style.width = '100%';
   ventana('', 'Guardando evaluación', 'Calculando resultados y generando tu ficha en Drive…');
@@ -1241,6 +1416,8 @@ if (AVATAR_FOTO) {
   $('avatarFoto').src = AVATAR_FOTO;
   $('avatarFoto').classList.remove('oculto');
   $('avatar').classList.add('oculto');
+} else {
+  iniciarParpadeoNova();
 }
 inicializarIngreso();
 </script></body>
