@@ -1208,7 +1208,7 @@ function activarEscrito(id, av) {
   $('respuesta').focus();
 
   
-  const segEscrito = Number(TIEMPOS.escrito || TIEMPOS.voz || 90);
+  const segEscrito = Number(TIEMPOS.escrita || TIEMPOS.escrito || 120);
   const t0 = Date.now();
   let activo = true;
   const tick = () => {
