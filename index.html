@@ -575,7 +575,7 @@ window.google = { script: { run: (function crear(ok, mal) { return new Proxy({},
 <script>
   const MAX_MB = Number('10') || 10;
   const AVATAR_FOTO = '';
-  const TIEMPOS = JSON.parse('{\x22prep\x22:10,\x22voz\x22:60,\x22escrita\x22:120,\x22stt\x22:\x22auto\x22}');
+  const TIEMPOS = JSON.parse('\u007b\x22prep\x22:10,\x22voz\x22:60,\x22escrita\x22:120,\x22stt\x22:\x22auto\x22\u007d');
   document.querySelectorAll('.t-prep').forEach(el => { el.textContent = TIEMPOS.prep; });
 </script>
 <script>
@@ -790,7 +790,6 @@ function pintarFormularioDatos(col) {
     '<span class="etiqueta">Perfil verificado · ' + esc(col.email) + '</span>' +
     '<h2>' + esc(col.nombreCompleto) + '</h2>' +
     '<div class="meta-col">' +
-      '<span><b>Jefatura:</b> ' + esc(col.jefatura) + '</span>' +
       (col.identificacion ? '<span><b>Cédula:</b> ' + esc(col.identificacion) + '</span>' : '') +
       '<span><b>Código:</b> ' + esc(col.id) + '</span>' +
     '</div>';
@@ -1029,7 +1028,7 @@ function estadoAvatar(estado, texto) {
 
  
 function prepararSalaEntrevista() {
-  $('cargoSala').textContent = (COL.cargo || '') + ' · ' + (COL.jefatura || '');
+  $('cargoSala').textContent = COL.cargo || '';
   $('subtitulo').textContent = 'Hola ' + COL.nombres + ', presiona "Comenzar entrevista" cuando estés listo.';
 }
 
@@ -1046,6 +1045,17 @@ function agregarMsg(texto, quien) {
 const soportaGrabacion = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 let motorVoz = soportaGrabacion ? 'grabacion' : '';
 let modoResp = motorVoz ? 'voz' : 'escrito';
+let motivoSinMic = '';
+function explicarErrorMic(e) {
+  const n = (e && e.name) || '';
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError') {
+    return '⚠️ No diste permiso de micrófono en el navegador. Puedes responder por escrito o habilitar el micrófono en el candado de la barra de dirección.';
+  }
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError') {
+    return '⚠️ No se detectó un micrófono conectado en tu equipo. Por eso se activó la respuesta escrita.';
+  }
+  return '⚠️ Tu equipo tuvo un problema al iniciar el micrófono. Por eso se activó la respuesta escrita.';
+}
 let turnoId = 0, regrabaciones = 0, cancelarReloj = null, faseTurno = '';
 let grabadora = null, trozos = [], flujoAudio = null, notaLista = null;
 
@@ -1130,7 +1140,8 @@ async function grabarTurno(id) {
   } catch (e) {
     motorVoz = '';
     modoResp = 'escrito';
-    return activarEscrito(id, 'No se pudo acceder al micrófono. Escribe tu respuesta.');
+    motivoSinMic = explicarErrorMic(e);
+    return activarEscrito(id, motivoSinMic);
   }
   if (id !== turnoId) return;
   pararReloj();
@@ -1191,10 +1202,27 @@ function activarEscrito(id, av) {
   pararReloj();
   if (grabadora) { try { grabadora.stop(); } catch (e) {} grabadora = null; }
   estadoAvatar('', 'Te leo');
-  $('turnoMsg').textContent = '';
-  $('ayudaEscrito').textContent = av || 'Escribe tu respuesta y envíala.';
+  const aviso = av || motivoSinMic || 'Escribe tu respuesta y envíala.';
+  $('ayudaEscrito').textContent = aviso;
   mostrarPanel('escrito');
   $('respuesta').focus();
+
+  
+  const segEscrito = Number(TIEMPOS.escrito || TIEMPOS.voz || 90);
+  const t0 = Date.now();
+  let activo = true;
+  const tick = () => {
+    if (!activo || id !== turnoId || faseTurno !== 'escrito') return;
+    const resta = Math.max(0, Math.ceil(segEscrito - (Date.now() - t0) / 1000));
+    const mm = Math.floor(resta / 60);
+    const ss = String(resta % 60).padStart(2, '0');
+    $('turnoMsg').textContent = resta > 0
+      ? '⏱️ Tiempo restante para responder: ' + mm + ':' + ss
+      : '⏱️ Tiempo sugerido completado. Envía tu respuesta cuando estés listo.';
+    if (resta > 0) setTimeout(tick, 500);
+  };
+  tick();
+  cancelarReloj = () => { activo = false; };
 }
 
 $('btnModo').addEventListener('click', () => {
@@ -1368,6 +1396,7 @@ $('btnComenzar').addEventListener('click', async () => {
     } catch (e) {
       motorVoz = '';
       modoResp = 'escrito';
+      motivoSinMic = explicarErrorMic(e);
     }
   }
   $('inicioEntrevista').classList.add('oculto');
